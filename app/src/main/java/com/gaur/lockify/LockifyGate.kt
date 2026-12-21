@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +33,7 @@ fun LockifyGate(prefs: SharedPreferences, content: @Composable () -> Unit) {
     var entry by remember { mutableStateOf("") }
     var firstEntry by remember { mutableStateOf<String?>(null) }
     var unlocked by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf(if (pinHash == null) "Create a 4–8 digit app PIN" else "Enter your LOCKIFY PIN") }
+    var message by remember { mutableStateOf(if (pinHash == null) "Create a 4-digit app PIN" else "Enter your LOCKIFY PIN") }
     val creating = pinHash == null
 
     if (unlocked) {
@@ -45,6 +47,8 @@ fun LockifyGate(prefs: SharedPreferences, content: @Composable () -> Unit) {
         ).padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
+        Box(Modifier.align(Alignment.TopEnd).offset(x = 45.dp, y = 70.dp).size(190.dp).blur(65.dp).background(Color(0xFF4D9CEB).copy(alpha = .25f), CircleShape))
+        Box(Modifier.align(Alignment.BottomStart).offset(x = (-50).dp, y = (-50).dp).size(210.dp).blur(75.dp).background(Color(0xFF8D65D6).copy(alpha = .19f), CircleShape))
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.size(74.dp).clip(RoundedCornerShape(24.dp))
                 .background(Color.White.copy(alpha = .08f))
@@ -68,14 +72,15 @@ fun LockifyGate(prefs: SharedPreferences, content: @Composable () -> Unit) {
             keys.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     row.forEach { key ->
-                        Box(Modifier.padding(6.dp).size(76.dp).clip(CircleShape)
-                            .background(if (key.isEmpty()) Color.Transparent else Color.White.copy(alpha = .07f))
+                        Box(Modifier.padding(6.dp).size(76.dp).shadow(8.dp, CircleShape).clip(CircleShape)
+                            .background(if (key.isEmpty()) Color.Transparent else Brush.linearGradient(listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .045f))))
+                            .border(1.dp, if (key.isEmpty()) Color.Transparent else Color.White.copy(alpha = .13f), CircleShape)
                             .clickable(enabled = key.isNotEmpty()) {
                                 when (key) {
                                     "⌫" -> entry = entry.dropLast(1)
-                                    else -> if (entry.length < 8) entry += key
+                                    else -> if (entry.length < 4) entry += key
                                 }
-                                if (entry.length >= 4) {
+                                if (entry.length == 4) {
                                     if (creating) {
                                         if (firstEntry == null) {
                                             firstEntry = entry
