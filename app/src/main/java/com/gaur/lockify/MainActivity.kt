@@ -27,6 +27,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,12 +62,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("lockify", MODE_PRIVATE)
-        setContent { LockifyGate(prefs) { LockifyApp(prefs.getString("theme", null), prefs) } }
+        setContent { LockifyGate(prefs) { LockifyApp(prefs.getString("theme", null), prefs) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } } }
     }
 }
 
 @Composable
-private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPreferences) {
+private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPreferences, onAccessibility: () -> Unit) {
     var selectedThemeId by remember { mutableStateOf(initialTheme) }
     var screen by remember { mutableStateOf(if (initialTheme == null) "gallery" else "home") }
     var chosenId by remember { mutableStateOf(themes.first().id) }
@@ -106,7 +108,7 @@ private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPrefe
                     clockY = clockY,
                     onEdit = { editing = !editing },
                     onTheme = { screen = "gallery"; chosenId = theme.id },
-                    onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    onAccessibility = onAccessibility,
                     onSave = {
                         val name = "Design ${savedDesigns.size + 1}"
                         savedDesigns = savedDesigns + name
@@ -149,15 +151,17 @@ private fun ThemeGallery(chosenId: String, onChoose: (String) -> Unit, onApply: 
 private fun ThemeCard(item: LockTheme, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         modifier.clip(RoundedCornerShape(22.dp))
-            .background(Color.White.copy(alpha = 0.055f))
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) item.accent else Color.White.copy(alpha = 0.09f), RoundedCornerShape(22.dp))
+            .shadow(if (selected) 18.dp else 8.dp, RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = if (selected) .14f else .085f), Color.White.copy(alpha = .025f))))
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) item.accent.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(22.dp))
             .clickable { onClick() }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier.width(78.dp).height(100.dp).clip(RoundedCornerShape(15.dp))
-                .background(Brush.verticalGradient(listOf(item.glow.copy(alpha = 0.38f), item.background, Color.Black))),
+                .background(Brush.verticalGradient(listOf(item.glow.copy(alpha = 0.48f), item.background, Color.Black)))
+                .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(15.dp)),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,9 +209,11 @@ private fun HomeScreen(
             IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit", tint = Color.White) }
         }
         Spacer(Modifier.height(14.dp))
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(30.dp))
-            .background(Brush.verticalGradient(listOf(theme.glow.copy(alpha = .35f), theme.background, Color.Black)))
-            .border(1.dp, Color.White.copy(alpha = .13f), RoundedCornerShape(30.dp))) {
+        Box(Modifier.fillMaxWidth().weight(1f).shadow(24.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp))
+            .background(Brush.verticalGradient(listOf(theme.glow.copy(alpha = .42f), theme.background.copy(alpha = .96f), Color.Black)))
+            .border(1.dp, Color.White.copy(alpha = .19f), RoundedCornerShape(30.dp))) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 32.dp, y = (-24).dp).size(170.dp).blur(42.dp).background(theme.accent.copy(alpha = .15f), CircleShape))
+            Box(Modifier.align(Alignment.BottomStart).offset(x = (-30).dp, y = 24.dp).size(140.dp).blur(45.dp).background(theme.glow.copy(alpha = .24f), CircleShape))
             Text("MONDAY  ·  21 DECEMBER", Modifier.align(Alignment.TopCenter).padding(top = 35.dp), color = theme.accent.copy(alpha = .72f), fontSize = 10.sp, letterSpacing = 2.sp)
             Column(
                 Modifier.align(Alignment.Center).offset { IntOffset(clockX.roundToInt(), clockY.roundToInt()) }
