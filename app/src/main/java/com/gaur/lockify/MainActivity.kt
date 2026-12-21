@@ -1,6 +1,8 @@
 package com.gaur.lockify
 
 import android.os.Bundle
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -104,6 +106,7 @@ private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPrefe
                     clockY = clockY,
                     onEdit = { editing = !editing },
                     onTheme = { screen = "gallery"; chosenId = theme.id },
+                    onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     onSave = {
                         val name = "Design ${savedDesigns.size + 1}"
                         savedDesigns = savedDesigns + name
@@ -184,6 +187,7 @@ private fun HomeScreen(
     clockY: Float,
     onEdit: () -> Unit,
     onTheme: () -> Unit,
+    onAccessibility: () -> Unit,
     onSave: () -> Unit,
     onSelectDesign: (String) -> Unit,
     onDrag: (Float, Float) -> Unit
@@ -246,6 +250,15 @@ private fun HomeScreen(
                 Icon(Icons.Rounded.Save, null); Spacer(Modifier.width(6.dp)); Text("Save design")
             }
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onAccessibility,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text("Accessibility setup")
+        }
+        Text("Optional helper only · does not replace Samsung's secure device lock", color = Color(0xFF8492A8), fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         Text(if (editing) "Editor is on · drag the clock to reposition it" else "Preview mode · tap Edit to customize your layout", color = Color(0xFF8492A8), fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(12.dp))
