@@ -73,7 +73,7 @@ fun LockifyGate(prefs: SharedPreferences, content: @Composable () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     row.forEach { key ->
                         Box(Modifier.padding(6.dp).size(76.dp).shadow(8.dp, CircleShape).clip(CircleShape)
-                            .background(if (key.isEmpty()) Color.Transparent else Brush.linearGradient(listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .045f))))
+                            .background(Brush.linearGradient(if (key.isEmpty()) listOf(Color.Transparent, Color.Transparent) else listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .045f))))
                             .border(1.dp, if (key.isEmpty()) Color.Transparent else Color.White.copy(alpha = .13f), CircleShape)
                             .clickable(enabled = key.isNotEmpty()) {
                                 when (key) {
