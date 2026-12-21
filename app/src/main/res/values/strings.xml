@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">GAUR LOCKIFY</string>
+    <string name="lockify_accessibility_description">Optional LOCKIFY helper. It does not read screen text, passwords, PINs, or private content and cannot replace Android device security.</string>
+</resources>
