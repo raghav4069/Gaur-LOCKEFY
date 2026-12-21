@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("lockify", MODE_PRIVATE)
-        setContent { LockifyApp(prefs.getString("theme", null), prefs) }
+        setContent { LockifyGate(prefs) { LockifyApp(prefs.getString("theme", null), prefs) } }
     }
 }
 
