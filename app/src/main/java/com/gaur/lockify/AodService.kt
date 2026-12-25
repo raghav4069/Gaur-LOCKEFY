@@ -94,6 +94,8 @@ class AodService : Service() {
             return START_NOT_STICKY
         }
         startForeground(NOTIFICATION_ID, buildNotification())
+        // Recover the AOD if Android recreates the sticky service while the display is already off.
+        if (!powerManager.isInteractive) handler.post { showAod() }
         return START_STICKY
     }
 
