@@ -101,7 +101,7 @@ class AodService : Service() {
         if (!android.provider.Settings.canDrawOverlays(this) || overlay != null) return
         try {
             val lock = powerManager.newWakeLock(
-                PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                PowerManager.SCREEN_DIM_WAKE_LOCK,
                 "GaurLockify:AOD"
             )
             lock.setReferenceCounted(false)
@@ -118,12 +118,11 @@ class AodService : Service() {
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 android.graphics.PixelFormat.OPAQUE
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                screenBrightness = 0.01f
+                screenBrightness = 0.005f
             }
             windowManager.addView(view, params)
             handler.removeCallbacks(minuteTick)
