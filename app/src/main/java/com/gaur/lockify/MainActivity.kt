@@ -109,6 +109,7 @@ private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPrefe
                     onEdit = { editing = !editing },
                     onTheme = { screen = "gallery"; chosenId = theme.id },
                     onAccessibility = onAccessibility,
+                    onFeatures = { screen = "features" },
                     onSave = {
                         val name = "Design ${savedDesigns.size + 1}"
                         savedDesigns = savedDesigns + name
@@ -117,6 +118,14 @@ private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPrefe
                     },
                     onSelectDesign = { activeDesign = it },
                     onDrag = { dx, dy -> clockX = (clockX + dx).coerceIn(-180f, 180f); clockY = (clockY + dy).coerceIn(-220f, 220f) }
+                )
+                "features" -> FeatureStudio(
+                    prefs = prefs,
+                    onBack = { screen = "home" },
+                    onStartAod = { startService(Intent(this@MainActivity, AodService::class.java).setAction(AodService.ACTION_START)) },
+                    onStopAod = { startService(Intent(this@MainActivity, AodService::class.java).setAction(AodService.ACTION_STOP)) },
+                    onOverlayPermission = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) },
+                    onMusicPermission = { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
                 )
             }
         }
@@ -192,6 +201,7 @@ private fun HomeScreen(
     onEdit: () -> Unit,
     onTheme: () -> Unit,
     onAccessibility: () -> Unit,
+    onFeatures: () -> Unit,
     onSave: () -> Unit,
     onSelectDesign: (String) -> Unit,
     onDrag: (Float, Float) -> Unit
@@ -258,12 +268,16 @@ private fun HomeScreen(
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
+            onClick = onFeatures,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp)
+        ) { Text("AOD, charging & music studio") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
             onClick = onAccessibility,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp)
-        ) {
-            Text("Accessibility setup")
-        }
+        ) { Text("Accessibility setup") }
         Text("Optional helper only · does not replace Samsung's secure device lock", color = Color(0xFF8492A8), fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         Text(if (editing) "Editor is on · drag the clock to reposition it" else "Preview mode · tap Edit to customize your layout", color = Color(0xFF8492A8), fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
