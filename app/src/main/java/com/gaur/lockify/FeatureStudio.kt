@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 
 private val chargeStyles = listOf(
@@ -66,6 +68,9 @@ fun FeatureStudio(
     val context = LocalContext.current
     var aodEnabled by remember { mutableStateOf(prefs.getBoolean("aod_enabled", false)) }
     var selectedStyle by remember { mutableIntStateOf(prefs.getInt("charge_style", 0).coerceIn(0, 9)) }
+    var previewStyle by remember { mutableIntStateOf(-1) }
+    var chargeSpeed by remember { mutableFloatStateOf(prefs.getFloat("charge_speed", 1f).coerceIn(0.5f, 2.5f)) }
+    var selectedColor by remember { mutableIntStateOf(prefs.getInt("charge_color", 0xFF6DCBFF.toInt())) }
     var musicController by remember { mutableStateOf<MediaController?>(null) }
     var trackTitle by remember { mutableStateOf("No active music session") }
     var artist by remember { mutableStateOf("Start music to show controls") }
@@ -166,6 +171,7 @@ fun FeatureStudio(
                         .border(if (selected) 1.5.dp else 1.dp, if (selected) accent else Color.White.copy(alpha = .12f), RoundedCornerShape(19.dp))
                         .clickable {
                             selectedStyle = index
+                            previewStyle = index
                             prefs.edit().putInt("charge_style", index).apply()
                         }.padding(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -188,6 +194,26 @@ fun FeatureStudio(
                     Text(if (selected) "SELECTED" else "LIVE PREVIEW", color = if (selected) accent else Color(0xFF8796AA), fontSize = 8.sp, letterSpacing = 1.sp)
                 }
             }
+        }
+
+        GlassPanel {
+            Text("CHARGING CUSTOMIZATION", color = Color(0xFF9BD8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text("Animation speed", color = Color.White, fontSize = 13.sp)
+            Slider(value = chargeSpeed, onValueChange = { chargeSpeed = it }, valueRange = 0.5f..2.5f,
+                onValueChangeFinished = { prefs.edit().putFloat("charge_speed", chargeSpeed).apply() })
+            Text("${String.format("%.1f", chargeSpeed)}× speed", color = Color(0xFF9BA8BB), fontSize = 11.sp)
+            Text("Animation colour", color = Color.White, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                chargeAccents.forEach { shade ->
+                    Box(Modifier.size(25.dp).clip(CircleShape).background(shade)
+                        .border(if (selectedColor == shade.value.toLong().toInt()) 2.dp else 0.dp, Color.White, CircleShape)
+                        .clickable {
+                            selectedColor = shade.value.toLong().toInt()
+                            prefs.edit().putInt("charge_color", selectedColor).apply()
+                        })
+                }
+            }
+            Text("Changes apply to the screen-off charging animation.", color = Color(0xFF8998AC), fontSize = 10.sp)
         }
 
         Spacer(Modifier.height(14.dp))
@@ -238,6 +264,42 @@ fun FeatureStudio(
         }
         Spacer(Modifier.height(26.dp))
     }
+    if (previewStyle >= 0) {
+        Dialog(onDismissRequest = { previewStyle = -1 }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val phase by rememberInfiniteTransition(label = "fullPreview").animateFloat(
+                0.1f, 1f, infiniteRepeatable(tween((1500 / chargeSpeed).toInt().coerceAtLeast(350), easing = LinearEasing), RepeatMode.Reverse), label = "previewPhase")
+            Box(Modifier.fillMaxSize().background(Color(0xFF03060D)).padding(24.dp)) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text("CHARGING STYLE PREVIEW", color = Color(0xFF9BD8FF), fontSize = 11.sp, letterSpacing = 2.sp)
+                    Spacer(Modifier.height(34.dp))
+                    Canvas(Modifier.size(230.dp)) {
+                        val col = Color(selectedColor)
+                        val sw = 9.dp.toPx()
+                        drawCircle(Color.White.copy(alpha = .08f), style = Stroke(sw))
+                        when (previewStyle) {
+                            0 -> drawArc(col, -90f, 360f*phase, false, style = Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                            1 -> drawRoundRect(col, topLeft = androidx.compose.ui.geometry.Offset(size.width*.36f, size.height*(.82f-.62f*phase)), size = androidx.compose.ui.geometry.Size(size.width*.28f, size.height*.62f*phase), cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f,24f))
+                            2, 5, 6 -> { drawCircle(col.copy(alpha=.45f), size.minDimension*.18f, style=Stroke(sw)); drawCircle(col, size.minDimension*(.24f+.12f*phase), style=Stroke(sw)) }
+                            3, 4, 7, 8 -> for (i in 0..11) {
+                                val a = (i*30f + phase*360f)*Math.PI/180.0
+                                val x = size.width/2 + kotlin.math.cos(a).toFloat()*size.minDimension*.34f
+                                val y = size.height/2 + kotlin.math.sin(a).toFloat()*size.minDimension*.34f
+                                drawCircle(col, 5.dp.toPx()*(.7f+phase*.5f), androidx.compose.ui.geometry.Offset(x,y))
+                            }
+                            else -> { drawCircle(col.copy(alpha=.25f), size.minDimension*.42f, style=Stroke(sw*2)); drawArc(col, -90f, 320f*phase, false, style=Stroke(sw, cap=androidx.compose.ui.graphics.StrokeCap.Round)) }
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text(chargeStyles[previewStyle], color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Selected · ${String.format("%.1f", chargeSpeed)}× speed", color = Color(0xFF9BA8BB), fontSize = 12.sp)
+                    Spacer(Modifier.height(36.dp))
+                    Button(onClick = { selectedStyle = previewStyle; prefs.edit().putInt("charge_style", previewStyle).apply(); previewStyle = -1 }) { Text("Apply style") }
+                    TextButton(onClick = { previewStyle = -1 }) { Text("Close", color = Color.White) }
+                }
+            }
+        }
+    }
+
 }
 
 @Composable
