@@ -191,8 +191,10 @@ private class AodClockView(context: Context) : View(context) {
     private var charging = false
     private val mediaManager = context.getSystemService(MediaSessionManager::class.java)
     private var animationPhase = 0f
+    private val chargePrefs = context.getSharedPreferences("lockify", Context.MODE_PRIVATE)
     private val chargeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 1400L
+        val speed = chargePrefs.getFloat("charge_speed", 1f).coerceIn(0.5f, 2.5f)
+        duration = (1400L / speed).toLong()
         repeatCount = ValueAnimator.INFINITE
         repeatMode = ValueAnimator.REVERSE
         interpolator = LinearInterpolator()
@@ -286,11 +288,66 @@ private class AodClockView(context: Context) : View(context) {
         }
         if (charging) {
             val radius = 35f
-            val style = getContext().getSharedPreferences("lockify", Context.MODE_PRIVATE).getInt("charge_style", 0)
-            val sweep = when (style) { 1, 3, 8 -> 120f + animationPhase * 220f; 2, 4, 7 -> 90f + animationPhase * 180f; else -> 180f + animationPhase * 180f }
-            ringPaint.color = 0xFF6DCBFF.toInt()
-            canvas.drawArc(cx-radius, cy+130f-radius, cx+radius, cy+130f+radius, -90f, sweep, false, ringPaint)
-            canvas.drawText("CHARGING", cx, cy + 190f, dimPaint)
+            val style = chargePrefs.getInt("charge_style", 0).coerceIn(0, 9)
+            val color = chargePrefs.getInt("charge_color", 0xFF6DCBFF.toInt())
+            val centerY = cy + 130f
+            val sweep = 100f + animationPhase * 260f
+            ringPaint.color = color
+            ringPaint.strokeWidth = 4f
+            ringPaint.style = Paint.Style.STROKE
+            when (style) {
+                0 -> canvas.drawArc(cx-radius, centerY-radius, cx+radius, centerY+radius, -90f, sweep, false, ringPaint)
+                1 -> {
+                    ringPaint.style = Paint.Style.FILL
+                    val fill = 0.18f + animationPhase * 0.64f
+                    canvas.drawRoundRect(cx-13f, centerY+25f-70f*fill, cx+13f, centerY+25f, 13f, 13f, ringPaint)
+                    ringPaint.style = Paint.Style.STROKE
+                    canvas.drawRoundRect(cx-18f, centerY-50f, cx+18f, centerY+30f, 12f, 12f, ringPaint)
+                }
+                2 -> for (i in 0..2) canvas.drawCircle(cx, centerY, 13f+i*13f+animationPhase*7f, ringPaint)
+                3 -> for (i in 0..7) {
+                    val p = (i+1)/8f
+                    ringPaint.alpha = if (p <= animationPhase) 255 else 70
+                    canvas.drawRoundRect(cx-28f+p*7f, centerY+28f, cx-23f+p*7f, centerY-8f, 3f, 3f, ringPaint)
+                }
+                4 -> for (i in 0..11) {
+                    val a = (i * 30f + animationPhase * 360f) * Math.PI / 180.0
+                    val x = cx + kotlin.math.cos(a).toFloat() * 28f
+                    val y = centerY + kotlin.math.sin(a).toFloat() * 28f
+                    canvas.drawCircle(x, y, 2.5f, ringPaint)
+                }
+                5 -> {
+                    canvas.drawArc(cx-39f, centerY-39f, cx+39f, centerY+39f, -90f, sweep, false, ringPaint)
+                    canvas.drawArc(cx-27f, centerY-27f, cx+27f, centerY+27f, 90f, -sweep, false, ringPaint)
+                }
+                6 -> {
+                    canvas.drawCircle(cx, centerY, 12f+animationPhase*5f, ringPaint)
+                    canvas.drawCircle(cx, centerY, 29f, ringPaint)
+                    canvas.drawCircle(cx, centerY, 39f, ringPaint)
+                }
+                7 -> {
+                    canvas.drawCircle(cx, centerY, 33f, ringPaint)
+                    val a = animationPhase * 6.28318f
+                    canvas.drawCircle(cx+kotlin.math.cos(a)*33f, centerY+kotlin.math.sin(a)*33f, 5f, ringPaint)
+                }
+                8 -> for (i in 0..8) {
+                    val x = cx - 32f + i*8f
+                    val h = 9f + kotlin.math.abs(kotlin.math.sin(animationPhase*6.28f+i*.7f))*25f
+                    canvas.drawLine(x, centerY+h, x, centerY-h, ringPaint)
+                }
+                else -> {
+                    ringPaint.alpha = 90
+                    canvas.drawCircle(cx, centerY, 40f, ringPaint)
+                    ringPaint.alpha = 190
+                    canvas.drawCircle(cx, centerY, 28f+animationPhase*5f, ringPaint)
+                    ringPaint.alpha = 255
+                    canvas.drawArc(cx-38f, centerY-38f, cx+38f, centerY+38f, -90f, sweep, false, ringPaint)
+                }
+            }
+            ringPaint.alpha = 255
+            ringPaint.style = Paint.Style.STROKE
+            dimPaint.textSize = 12f
+            canvas.drawText("CHARGING  ·  $battery%", cx, cy + 190f, dimPaint)
         }
     }
 }
