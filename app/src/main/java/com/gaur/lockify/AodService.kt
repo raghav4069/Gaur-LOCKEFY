@@ -20,6 +20,8 @@ import android.os.PowerManager
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.animation.ValueAnimator
+import android.view.animation.LinearInterpolator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -170,7 +172,6 @@ private class AodClockView(context: Context) : View(context) {
         color = 0xFF7890A8.toInt()
         textAlign = Paint.Align.CENTER
         textSize = 13f
-        letterSpacing = 0.12f
     }
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF6DCBFF.toInt()
@@ -180,6 +181,14 @@ private class AodClockView(context: Context) : View(context) {
     }
     private var battery = 0
     private var charging = false
+    private var animationPhase = 0f
+    private val chargeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 1400L
+        repeatCount = ValueAnimator.INFINITE
+        repeatMode = ValueAnimator.REVERSE
+        interpolator = LinearInterpolator()
+        addUpdateListener { animationPhase = it.animatedValue as Float; invalidate() }
+    }
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0
@@ -187,6 +196,8 @@ private class AodClockView(context: Context) : View(context) {
             battery = if (scale > 0) level * 100 / scale else level
             val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
             charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            if (charging && !chargeAnimator.isStarted) chargeAnimator.start()
+            if (!charging && chargeAnimator.isStarted) chargeAnimator.cancel()
             invalidate()
         }
     }
@@ -200,6 +211,18 @@ private class AodClockView(context: Context) : View(context) {
         battery = if (scale > 0) level * 100 / scale else level
         val status = sticky?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        if (charging) chargeAnimator.start()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (charging && !chargeAnimator.isStarted) chargeAnimator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        chargeAnimator.cancel()
+        try { context.unregisterReceiver(batteryReceiver) } catch (_: Exception) { }
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -217,7 +240,7 @@ private class AodClockView(context: Context) : View(context) {
         if (charging) {
             val radius = 35f
             val style = getContext().getSharedPreferences("lockify", Context.MODE_PRIVATE).getInt("charge_style", 0)
-            val sweep = when (style) { 1, 3, 8 -> 250f; 2, 4, 7 -> 180f; else -> 300f }
+            val sweep = when (style) { 1, 3, 8 -> 120f + animationPhase * 220f; 2, 4, 7 -> 90f + animationPhase * 180f; else -> 180f + animationPhase * 180f }
             ringPaint.color = 0xFF6DCBFF.toInt()
             canvas.drawArc(cx-radius, cy+130f-radius, cx+radius, cy+130f+radius, -90f, sweep, false, ringPaint)
             canvas.drawText("CHARGING", cx, cy + 190f, dimPaint)
