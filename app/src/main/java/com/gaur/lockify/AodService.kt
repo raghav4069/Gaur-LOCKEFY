@@ -8,6 +8,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.view.MotionEvent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -50,6 +56,7 @@ class AodService : Service() {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> showAod()
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> hideAod()
+                MusicNotificationListener.ACTION_MEDIA_CHANGED -> overlay?.invalidate()
             }
         }
     }
@@ -70,6 +77,7 @@ class AodService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(MusicNotificationListener.ACTION_MEDIA_CHANGED)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(screenReceiver, filter)
@@ -181,6 +189,7 @@ private class AodClockView(context: Context) : View(context) {
     }
     private var battery = 0
     private var charging = false
+    private val mediaManager = context.getSystemService(MediaSessionManager::class.java)
     private var animationPhase = 0f
     private val chargeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1400L
@@ -225,6 +234,25 @@ private class AodClockView(context: Context) : View(context) {
         super.onDetachedFromWindow()
     }
 
+    private fun activePlayingController(): MediaController? {
+        return try {
+            mediaManager.getActiveSessions(ComponentName(context, MusicNotificationListener::class.java))
+                .firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        } catch (_: Exception) { null }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action != MotionEvent.ACTION_UP || event.y < height - 115f) return true
+        val controller = activePlayingController() ?: return true
+        when {
+            event.x < width * .38f -> controller.transportControls.skipToPrevious()
+            event.x > width * .62f -> controller.transportControls.skipToNext()
+            else -> controller.transportControls.pause()
+        }
+        invalidate()
+        return true
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawColor(android.graphics.Color.BLACK)
@@ -237,6 +265,25 @@ private class AodClockView(context: Context) : View(context) {
         canvas.drawText(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(now), cx, cy + 35f, dimPaint)
         dimPaint.textSize = 12f
         canvas.drawText("BATTERY  $battery%", cx, cy + 100f, dimPaint)
+        val controller = activePlayingController()
+        if (controller != null) {
+            val metadata = controller.metadata
+            val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty().take(32)
+            val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty().take(38)
+            dimPaint.textSize = 13f
+            canvas.drawText(title, cx, height - 145f, dimPaint)
+            dimPaint.textSize = 10f
+            canvas.drawText(artist, cx, height - 125f, dimPaint)
+            val buttonY = height - 76f
+            val buttonRadius = 18f
+            for (x in floatArrayOf(width * .25f, width * .5f, width * .75f)) {
+                canvas.drawCircle(x, buttonY, buttonRadius, ringPaint.apply { style = Paint.Style.STROKE; strokeWidth = 1.5f })
+            }
+            dimPaint.textSize = 18f
+            canvas.drawText("‹", width * .25f, buttonY + 6f, textPaint)
+            canvas.drawText(if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) "Ⅱ" else "▶", width * .5f, buttonY + 6f, textPaint)
+            canvas.drawText("›", width * .75f, buttonY + 6f, textPaint)
+        }
         if (charging) {
             val radius = 35f
             val style = getContext().getSharedPreferences("lockify", Context.MODE_PRIVATE).getInt("charge_style", 0)
