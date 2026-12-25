@@ -1,6 +1,7 @@
 package com.gaur.lockify
 
 import android.os.Bundle
+import android.os.Build
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPreferences, onAccessibility: () -> Unit) {
+    val context = LocalContext.current
     var selectedThemeId by remember { mutableStateOf(initialTheme) }
     var screen by remember { mutableStateOf(if (initialTheme == null) "gallery" else "home") }
     var chosenId by remember { mutableStateOf(themes.first().id) }
@@ -122,10 +125,13 @@ private fun LockifyApp(initialTheme: String?, prefs: android.content.SharedPrefe
                 "features" -> FeatureStudio(
                     prefs = prefs,
                     onBack = { screen = "home" },
-                    onStartAod = { startService(Intent(this@MainActivity, AodService::class.java).setAction(AodService.ACTION_START)) },
-                    onStopAod = { startService(Intent(this@MainActivity, AodService::class.java).setAction(AodService.ACTION_STOP)) },
-                    onOverlayPermission = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) },
-                    onMusicPermission = { startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
+                    onStartAod = {
+                        val serviceIntent = Intent(context, AodService::class.java).setAction(AodService.ACTION_START)
+                        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(serviceIntent) else context.startService(serviceIntent)
+                    },
+                    onStopAod = { context.stopService(Intent(context, AodService::class.java)) },
+                    onOverlayPermission = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                    onMusicPermission = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 )
             }
         }
