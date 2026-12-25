@@ -47,6 +47,7 @@ class AodService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var powerManager: PowerManager
     private var overlay: AodClockView? = null
+    private var unlockOverlay: View? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
     private var receiverRegistered = false
@@ -55,7 +56,8 @@ class AodService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> showAod()
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> hideAod()
+                Intent.ACTION_SCREEN_ON -> hideAod()
+                Intent.ACTION_USER_PRESENT -> { hideAod(); showUnlockFlourish() }
                 MusicNotificationListener.ACTION_MEDIA_CHANGED -> overlay?.invalidate()
             }
         }
@@ -133,6 +135,29 @@ class AodService : Service() {
         }
     }
 
+    private fun showUnlockFlourish() {
+        if (!android.provider.Settings.canDrawOverlays(this)) return
+        try {
+            unlockOverlay?.let { try { windowManager.removeView(it) } catch (_: Exception) { } }
+            val view = UnlockFlourishView(this)
+            unlockOverlay = view
+            val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+            val params = WindowManager.LayoutParams(
+                150, 150, type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                android.graphics.PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.CENTER; screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+            windowManager.addView(view, params)
+            handler.postDelayed({
+                try { windowManager.removeView(view) } catch (_: Exception) { }
+                if (unlockOverlay === view) unlockOverlay = null
+            }, 720L)
+        } catch (_: Exception) { unlockOverlay = null }
+    }
+
     private fun hideAod() {
         handler.removeCallbacks(minuteTick)
         overlay?.let { view ->
@@ -167,6 +192,31 @@ class AodService : Service() {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setOngoing(true)
             .build()
+    }
+}
+
+
+private class UnlockFlourishView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF9BD8FF.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+    private var progress = 0f
+    private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 680L
+        interpolator = android.view.animation.DecelerateInterpolator()
+        addUpdateListener { progress = it.animatedValue as Float; invalidate() }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); animator.start() }
+    override fun onDetachedFromWindow() { animator.cancel(); super.onDetachedFromWindow() }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val radius = (18f + progress * 46f) * resources.displayMetrics.density
+        paint.alpha = ((1f-progress)*220).toInt().coerceIn(0,220)
+        canvas.drawCircle(width/2f, height/2f, radius, paint)
+        paint.alpha = ((1f-progress)*110).toInt().coerceIn(0,110)
+        canvas.drawCircle(width/2f, height/2f, radius*.58f, paint)
     }
 }
 
